@@ -1,0 +1,284 @@
+<html>
+	<head>
+		<meta http-equiv="Content-type" content="text/html; charset=utf-8">
+		<title>Documentation</title>
+		<link rel="stylesheet" href="assets/doc.css" media="all">
+	</head>
+	<body>
+		<div class="menu">
+			<h2>Table of Contents</h2>
+			<ul>
+				<li><a href="#p1"  data="p1">1. Introduction</a></li>
+				<li><a href="#p2"  data="p2">2. Download Android Studio</a></li>
+				<li><a href="#p3"  data="p3">3. Import the game</a></li>
+				<li><a href="#p4"  data="p4">4. Graphics, Splashscreen, Sounds</a></li>
+				<li><a href="#p5"  data="p5">5. Change the package name</a></li>
+				<li><a href="#p6"  data="p6">6. Advanced Technical details</a></li>
+				<li><a href="#p7"  data="p7">7. Create your own Policy Privacy</a></li>
+				<li><a href="#p8"  data="p8">8. Test your game</a></li>
+				<li><a href="#p9"  data="p9">9. How to optimize your game</a></li>
+				<li><a href="#p10" data="p10">10. Generate a signed APK</a></li>
+				<li><a href="#p11" data="p11">11. Data Safety</a></li>
+				<li><a href="#p12" data="p12">12. About us</a></li>
+			</ul>
+		</div>
+		<div id="top">
+			<img src="./assets/gradle.png" class="logo"/>
+			<img src="./assets/icon.png" class="logo"/>
+			<br class="clear">
+			<h1 id="game_name"></h1>
+			
+			<div class="author">
+				<p>
+				Thank you for purchasing our plugin.<br>
+				If you have any questions that are beyond the scope of this help file, please feel free to email via my user page contact form <a target="_blank" href="https://codecanyon.net/user/gradle">here</a>. Thanks so much!
+				</p>
+				
+				<p>
+					<table>
+						<tr><td>Update:</td><td id="update"></td></tr>
+						<tr><td>By:</td><td>Gradle<br> <a href="mailto:gradlecode@hotmail.com">gradlecode@hotmail.com</a></td></tr>
+						<tr><td></td><td>KNOWLEDGE IS POWER</td></tr>
+						<tr><td>Version:<br><br></td><td>API v35.0.0<br><br></td></tr>
+						<tr><td>For:</td><td id="ide"></td></tr>
+						<tr><td>Category:</td><td>Games APK/Bundle</td></tr>
+					</table>
+				</p>
+			</div>
+			<br>
+			<br class="clear">
+		</div>
+		
+		
+		<section id="p1">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>1. Introduction</h2>
+			
+			<p class="note">Most importantly, developers or buyers may not be technically inclined.<br>
+			They may just be looking for an item to drop into the editor and run it.<br>
+			Which led us to provide this quick start guide.<br>
+			Typical user may won't really to know about all the details listed in the section (5), but you are encouraged to review this section (5) and take only the outline.</p>
+			
+			<img src="./assets/590.jpg" class="img"/>
+			
+			<p>
+			Easy game play and rules.<br>
+			</p>
+			
+			<h3>Features</h3>
+			
+			<p>
+			
+			- APK 64 Bits<br>
+			- Supports both APPLIANCES ANDROID ARM & x86.<br>
+			- Admob Ads : Banner and Interstitials<br>
+			</p>
+			<br class="clear">
+		</section>
+		
+		<section id="p2">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>2. Download Android Studio</h2>
+			<table border="1" style="width:100%;">
+				<tr><th>Platform</th><th>Android Studio package</th><th>Size</th></tr>
+				<tr><td>Windows (64-bit) </td><td>android-studio-ide-182.5264788-windows.exe <br>Recommended<br><br></td><td>947 MB</td></tr>
+				<tr><td>Windows (32-bit) </td><td>android-studio-ide-182.5264788-windows32.zip <br>No .exe installer<br><br></td><td>1007 MB</td></tr>
+				<tr><td>Mac </td><td>android-studio-ide-182.5264788-mac.dmg<br><br></td><td>997 MB</td></tr>
+				<tr><td>Linux </td><td>android-studio-ide-182.5264788-linux.zip<br><br></td><td>1014 MB</td></tr>
+			</table>
+			<a href="https://developer.android.com/studio/" target="_blank" style="text-align:center;margin: 20px;display: block;">Link to download the latest version</a><br/>
+			
+			
+			<center><iframe width="720" height="415" src="https://www.youtube.com/embed/Lz7nRg4kWyg" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></center>
+			
+			
+		</section>
+		
+		<section id="p3">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>3. Import the game</h2>
+			<p>Go to "open an existing Android studio project" and select your project (1) and (2),<br>
+			wait for syncing and indexing the projet,.</p>
+			
+			<img src="./assets/3.png" class="img"/>
+			<br><br>
+			<img src="./assets/4.png" class="img"/>
+			
+			<strong style="color:red;">IMPORTANT</strong>
+			<br>
+			<p>1- Make sure that you select the project with the android icon</p>
+			<p>2- Wait the processing of build, this may take time if librairies does not exists. they will be updated automaticcaly and this will take more time. </p>
+			<p>3- Run the game and test it.</p>
+			<br><br>
+		</section>
+		
+		<section id="p4">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>4. Graphics, Splashscreen, Sounds</h2>
+			
+			<p>All graphic to be changed are stored in the folder:<br>
+			android_project\app\src\main\assets\www\img<br><br>
+			 All  sounds to be changed are stored in :<br>
+			android_project\app\src\main\assets\www\snd</p>
+			
+			<img src="./assets/5.png" class="img"/>
+			<br><br><br><br>
+			<p>All  splash screen and icons to be changed are stored in :<br>
+			android_project\app\src\main\res</p>
+			<br>
+			<img src="./assets/6.png" class="img"/>
+			<br><br>
+			
+			<video controls style="width:100%;">
+				<source src="./assets/doc3.mp4" type="video/mp4">	
+			</video> 
+			<p>Your browser does not support the video tag.<br>
+				you can open the video in the folder : /assets/doc3.mp4</p>
+			
+		</section>
+		<section id="p5">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>5. Change the package name</h2>
+			<p>It’s very easy to change the package name :</p>
+			<br>
+			<p>no need to clean or invalidate the cache. only change on the properties. </p>
+			<br>
+			<p>File -&gt; Project Strcture</p>
+			<br>
+			<img src="./assets/7.png" class="img"/>
+			<br><br>
+			
+		</section>
+		<section id="p6">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>6. Advanced Technical details</h2>
+			<p>Go to the file strings.xml to make all changes :</p>
+			<br>
+			<img src="./assets/8.png" class="img"/>
+			<br><br>
+			
+			<h2>Known Errors</h2>
+			Error : <b style="color:red;">"NOT MATCH PACKAGE NAME"</b> <br>
+			Solution : on the documentation go to the section of "Firebase configration", this will resolve your error.<br><br>
+			<hr>
+			Error : <b style="color:red;">"GRADLE OFFLINE"</b> <br>
+			Solution : on the right panel gradle, change to the online mode.<br>
+			<img src="assets/gradle1.png" style="width:47%"/>
+			<img src="assets/gradle2.png" style="width:47%"/><br><br>
+			<hr>
+			Question : <b>How to change compact package name from one line to folders</b> <br>
+			Solution : <br>
+			<img src="assets/compact_name.png" style="width:67%"/>
+			<hr>
+			Error : <b>After change the package name and run, error main activity package name : </b><br>
+			Solution : go to File -> Invalidate Cache, then button invalidate and restart<br><br>
+			<hr>
+			<br><br>
+		</section>
+		
+		
+		
+	
+		<section id="p7">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>7. How to create your own Policy Privacy</h2>
+			<center><iframe width="720" height="415" src="https://www.youtube.com/embed/kSA0-ldyseE" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></center>
+			
+			<br><br>
+		</section>
+		
+		
+		
+		
+		<section id="p8">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>8. Test your game</h2>
+			To make tests you should activate the developer mode on your phone.<br>
+			Testing on real devices is the best choice to test a game.<br><br>
+						
+			<video controls style="width:100%;">
+				<source src="./assets/developer_mode.mp4" type="video/mp4">	
+			</video> 
+			<br><br>
+		</section>
+		
+		
+		
+		
+		
+		
+		<section id="p9">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>9.  How to optimize your game</h2>
+			<center><iframe width="720" height="415" src="https://www.youtube.com/embed/0zCSvI6-PkA" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></center>
+			
+
+			<br><br>
+		</section>
+			
+		
+		
+		<section id="p10">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>10. Generate a signed APK</h2>
+			
+			<p>in the following video you'll found all the technical details about :<br>
+			- Create a new key<br>
+			- Generate a signed APK<br>
+			- Generate a signed Bundle<br>
+			- Choice of APK or Bundle<br>
+			- ...</p>
+			
+			<center><iframe width="720" height="415" src="https://www.youtube.com/embed/K9nTa4j2je4" frameborder="0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></center>
+			<br><br>
+		</section>
+		
+		
+		<section id="p11">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>11. Data Safety</h2>
+			On your console it's important to configure your data safety.<br>
+						
+			<video controls style="width:100%;">
+				<source src="./assets/doc4.mp4" type="video/mp4">	
+			</video> 
+			<br><br>
+		</section>
+		
+		
+		<section id="p12">
+			<a href="#top" class="top" data="top">&#8598;TOP</a>
+			<h2>12. About us</h2>
+			
+			<a target="_blank" href="https://codecanyon.net/user/gradle">
+				<img src="./assets/gradle.png" class="logo" style="display: block;margin: 0 auto;float: inherit;"/></a>
+			
+			<p><a target="_blank" href="https://codecanyon.net/user/gradle">Gradle</a> is actually : Me and my brother, :)<br>
+			We are convinced that working independently is the best choice.<br><br>
+
+			We chose Envato because of its popularity that has imposed a weight on the web.<br><br>
+
+			I started to program in 97' with a very modest system using the basic language. my first database for high school in 99' linked with visual basic 6, it was the best tool of the time.<br><br>
+
+			In 2002, I became interested in Assembler language, C and C++ : mutex, semaphore and multithreading. Then I found more atractive web technologies based on the MVC and facilitating access in local systems or networks, distributed, multi-arch.<br><br>
+
+			By following the news, in 2010, I improve myself by mastering PHP and JEE.<br><br>
+
+			Currently, I create games based on Physics, Sprites, Particles and Animation.<br><br>
+
+			Hmm ... my little brother is following the path but focusing on design.<br><br>
+
+			If we have support and sales, we can in the near future do great things, games and plugins that we like to do. Generating a small profit for us.<br><br>
+
+			Feel free to support us with 5 stars.<br><br>
+
+			Thank you</p>
+			<br><br><br>
+		</section>
+		
+		
+		
+		
+		<br><br><br><script src="assets/doc.js"></script>
+	</body>
+</html>
