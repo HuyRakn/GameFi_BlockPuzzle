@@ -27,7 +27,7 @@ function generateMatches(players: BattlePlayer[], round: number): {
   byePlayer: string | null;
 } {
   const activePlayers = players.filter(p => !p.eliminated);
-  
+
   if (activePlayers.length < 2) {
     return { matches: [], byePlayer: null };
   }
@@ -39,7 +39,7 @@ function generateMatches(players: BattlePlayer[], round: number): {
     const randomIndex = Math.floor(Math.random() * activePlayers.length);
     byePlayer = activePlayers[randomIndex].address;
     const playersForMatches = activePlayers.filter(p => p.address !== byePlayer);
-    
+
     for (let i = 0; i < playersForMatches.length; i += 2) {
       if (i + 1 < playersForMatches.length) {
         matches.push({
@@ -77,9 +77,9 @@ function getCurrentOpponent(roomState: BattleRoomState, playerAddress: string): 
   const match = matches.find(
     m => m.player1 === playerAddress || m.player2 === playerAddress
   );
-  
+
   if (!match) return null;
-  
+
   return match.player1 === playerAddress ? match.player2 : match.player1;
 }
 
@@ -89,7 +89,7 @@ function getCurrentOpponent(roomState: BattleRoomState, playerAddress: string): 
  * @param playerAddress - Player address
  * @returns True if player has bye
  */
-function hasBye(roomState: BattleRoomState, playerAddress: string): boolean {
+function checkPlayerHasBye(roomState: BattleRoomState, playerAddress: string): boolean {
   const { byePlayer } = generateMatches(roomState.players, roomState.currentRound);
   return byePlayer === playerAddress;
 }
@@ -111,6 +111,8 @@ interface UseBattleRoomReturn {
   markPaid: (transactionSignature: string) => Promise<void>;
   /** Submit player score */
   submitScore: (score: number) => Promise<void>;
+  /** Cancel room / Leave room */
+  cancelRoom: () => Promise<{ success: boolean; message?: string; refunds?: any[] }>;
   /** Claim prize */
   claimPrize: () => Promise<{ success: boolean; error?: string }>;
   /** Get current opponent */
@@ -145,7 +147,7 @@ export function useBattleRoom(): UseBattleRoomReturn {
    */
   const startAutoRefresh = useCallback(() => {
     clearRefreshInterval();
-    
+
     if (!roomState || roomState.finished) {
       return;
     }
@@ -268,6 +270,31 @@ export function useBattleRoom(): UseBattleRoomReturn {
   }, [roomState, publicKey]);
 
   /**
+   * Cancel battle room (leave room)
+   * @returns Promise resolving to cancel result
+   */
+  const cancelRoom = useCallback(async (): Promise<{ success: boolean; message?: string; refunds?: any[] }> => {
+    if (!roomState || !publicKey) {
+      return { success: false, message: 'Room not initialized or wallet not connected' };
+    }
+
+    try {
+      const result = await battleService.cancelBattleRoom(roomState.roomId, publicKey.toBase58());
+
+      // If we cancelled successfully, we should clear local state
+      if (result.success) {
+        setRoomState(null);
+        clearRefreshInterval();
+      }
+
+      return result;
+    } catch (err: any) {
+      setError(err.message || 'Failed to cancel room');
+      return { success: false, message: err.message || 'Failed to cancel room' };
+    }
+  }, [roomState, publicKey, clearRefreshInterval]);
+
+  /**
    * Claim prize
    * @returns Promise resolving to claim result
    */
@@ -302,10 +329,10 @@ export function useBattleRoom(): UseBattleRoomReturn {
    */
   const isInCurrentRound = useCallback((): boolean => {
     if (!roomState || !publicKey) return false;
-    
+
     const player = roomState.players.find(p => p.address === publicKey.toBase58());
     if (!player) return false;
-    
+
     return !player.eliminated && player.round === roomState.currentRound;
   }, [roomState, publicKey]);
 
@@ -315,7 +342,7 @@ export function useBattleRoom(): UseBattleRoomReturn {
    */
   const hasBye = useCallback((): boolean => {
     if (!roomState || !publicKey) return false;
-    return playerHasBye(roomState, publicKey.toBase58());
+    return checkPlayerHasBye(roomState, publicKey.toBase58());
   }, [roomState, publicKey]);
 
   useEffect(() => {
@@ -332,6 +359,7 @@ export function useBattleRoom(): UseBattleRoomReturn {
     refreshRoom,
     markPaid,
     submitScore,
+    cancelRoom,
     claimPrize,
     getOpponent,
     isInCurrentRound,

@@ -18,7 +18,7 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface HomeScreenProps {
   /** Callback when play button is pressed with selected mode */
-  onPlay: (mode: GameMode, roomConfig?: BattleRoomConfig) => void;
+  onPlay: (mode: GameMode, roomConfig?: BattleRoomConfig, initialRoomId?: string) => void;
 }
 
 /**
@@ -40,7 +40,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
         await soundManager.initialize();
         await soundManager.preloadSounds();
         setTimeout(() => {
-          soundManager.playSound('soundtrack', { loop: true, volume: 0.4 }).catch(() => {});
+          soundManager.playSound('soundtrack', { loop: true, volume: 0.4 }).catch(() => { });
         }, 500);
       } catch (error) {
         console.warn('Failed to initialize sounds:', error);
@@ -50,7 +50,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
     initSounds();
 
     return () => {
-      soundManager.stopSound('soundtrack').catch(() => {});
+      soundManager.stopSound('soundtrack').catch(() => { });
     };
   }, []);
 
@@ -59,7 +59,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
    * Handle play button with sound
    */
   const handlePlay = () => {
-    soundManager.playSound('click').catch(() => {});
+    soundManager.playSound('click').catch(() => { });
     setShowModeSelector(true);
   };
 
@@ -67,13 +67,13 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
    * Handle mode selection
    * @param mode - Selected game mode
    */
-  const handleSelectMode = (mode: GameMode, roomConfig?: BattleRoomConfig) => {
-    soundManager.playSound('click').catch(() => {});
-    onPlay(mode, roomConfig);
+  const handleSelectMode = (mode: GameMode, roomConfig?: BattleRoomConfig, initialRoomId?: string) => {
+    soundManager.playSound('click').catch(() => { });
+    onPlay(mode, roomConfig, initialRoomId);
   };
 
   const handleDailyChallenge = () => {
-    soundManager.playSound('click').catch(() => {});
+    soundManager.playSound('click').catch(() => { });
     setShowDailyChallenge(true);
   };
 
@@ -89,7 +89,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
           <TouchableOpacity
             style={styles.settingsButton}
             onPress={() => {
-              soundManager.playSound('click').catch(() => {});
+              soundManager.playSound('click').catch(() => { });
               setShowSettings(true);
             }}
             activeOpacity={0.8}
@@ -105,7 +105,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
               resizeMode="contain"
             />
           </View>
-          
+
           {/* Subtitle */}
           <View style={styles.subtitleContainer}>
             <Text style={styles.subtitle}>Match blocks to clear lines!</Text>
@@ -133,10 +133,10 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
               style={styles.howToPlayFrame}
               resizeMode="stretch"
             />
-            
+
             <View style={styles.howToPlayContent}>
               <Text style={styles.howToPlayTitle}>How to Play</Text>
-              
+
               <Text style={styles.instructionParagraph}>
                 Drag or tap blocks to place them on the board. Fill complete lines to clear them and score points. The game ends when blocks reach the top.
               </Text>
@@ -150,7 +150,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
           onSelectMode={handleSelectMode}
           onClose={() => {
             setShowModeSelector(false);
-            soundManager.playSound('click').catch(() => {});
+            soundManager.playSound('click').catch(() => { });
           }}
         />
 
@@ -159,7 +159,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
           visible={showSettings}
           onClose={() => {
             setShowSettings(false);
-            soundManager.playSound('click').catch(() => {});
+            soundManager.playSound('click').catch(() => { });
           }}
           onDailyChallenge={() => {
             setShowDailyChallenge(true);
@@ -171,7 +171,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
           visible={showDailyChallenge}
           onClose={() => {
             setShowDailyChallenge(false);
-            soundManager.playSound('click').catch(() => {});
+            soundManager.playSound('click').catch(() => { });
           }}
         />
       </ImageBackground>

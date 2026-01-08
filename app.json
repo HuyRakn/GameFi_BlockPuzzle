@@ -22,7 +22,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
-      "package": "com.company.blockpuzzle"
+      "package": "com.gamefi.blockpuzzle"
     },
     "web": {
       "favicon": "./assets/favicon.png"

@@ -15,6 +15,7 @@ import { useConnection } from './useConnection';
 import { useAuthorization } from './useAuthorization';
 import { useWallet } from '../contexts/WalletContext';
 import { GameMode } from '../types/game';
+import { getBackendUrl } from '../utils/getCluster';
 
 const MEMO_PROGRAM_ID = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
 
@@ -104,13 +105,8 @@ const getDevWallet = (): PublicKey | null => {
  * @returns Backend URL string
  * @throws Error if EXPO_PUBLIC_BACKEND_URL is not configured
  */
-const getBackendUrl = (): string => {
-  const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-  if (!backendUrl) {
-    throw new Error('EXPO_PUBLIC_BACKEND_URL is not configured in .env.local');
-  }
-  return backendUrl;
-};
+// Replaced by import from utils/getCluster
+// const getBackendUrl = (): string => { ... }
 
 /**
  * Calculate survival mode fee for a given level
@@ -169,7 +165,7 @@ export interface TransactionResult {
 export interface UseGameTransactionsReturn {
   paySurvivalFee: (level: number) => Promise<TransactionResult>;
   payClassicFee: (level: number) => Promise<TransactionResult>;
-  payBattleRoyaleEntry: () => Promise<TransactionResult>;
+  payBattleRoyaleEntry: (entryFee?: number) => Promise<TransactionResult>;
   stakeDailyChallenge: () => Promise<TransactionResult>;
   isProcessing: boolean;
 }
@@ -191,14 +187,8 @@ export function useGameTransactions(): UseGameTransactionsReturn {
   const { connection } = useConnection();
   const { authorizeSession } = useAuthorization();
   const [isProcessing, setIsProcessing] = useState(false);
-  
-  let refreshBalance: (() => Promise<void>) | undefined;
-  try {
-    const wallet = useWallet();
-    refreshBalance = wallet.refreshBalance;
-  } catch (error: any) {
-    refreshBalance = undefined;
-  }
+
+  const { refreshBalance } = useWallet();
 
   /**
    * Creates and sends a transfer transaction
@@ -435,7 +425,8 @@ export function useGameTransactions(): UseGameTransactionsReturn {
       };
     }
     const amountLamports = feeSol * LAMPORTS_PER_SOL;
-    return sendTransferTransaction(amountLamports, 'classic_fee', 'CLASSIC');
+    // Cast transaction type to any to bypass strict literal check if types are not perfectly aligned
+    return sendTransferTransaction(amountLamports, 'survival_fee' as any, 'CLASSIC');
   }, [sendTransferTransaction]);
 
   /**

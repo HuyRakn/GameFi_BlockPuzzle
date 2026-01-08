@@ -24,10 +24,14 @@ interface CustomAlertProps {
   title: string;
   /** Alert message */
   message: string;
-  /** Callback when alert is closed */
+  /** Callback when alert is closed (Cancel action) */
   onClose: () => void;
   /** Optional button text (default: "OK") */
   buttonText?: string;
+  /** Callback for confirm action (if present, shows two buttons) */
+  onConfirm?: () => void;
+  /** Text for confirm button */
+  confirmText?: string;
 }
 
 /**
@@ -40,7 +44,9 @@ export function CustomAlert({
   title,
   message,
   onClose,
-  buttonText = 'OK',
+  buttonText = 'Cancel',
+  onConfirm,
+  confirmText = 'OK',
 }: CustomAlertProps) {
   return (
     <Modal
@@ -60,18 +66,40 @@ export function CustomAlert({
           onPress={(e) => e.stopPropagation()}
         >
           <Image source={Images.msgBox} style={styles.alertFrame} resizeMode="stretch" />
-          
+
           <View style={styles.content}>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.message}>{message}</Text>
-            
-            <TouchableOpacity
-              style={styles.button}
-              onPress={onClose}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.buttonText}>{buttonText}</Text>
-            </TouchableOpacity>
+
+            <View style={styles.buttonContainer}>
+              {onConfirm ? (
+                <>
+                  <TouchableOpacity
+                    style={[styles.button, styles.cancelButton]}
+                    onPress={onClose}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.buttonText}>{buttonText}</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.button, styles.confirmButton]}
+                    onPress={onConfirm}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.buttonText, { color: '#000' }]}>{confirmText}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <TouchableOpacity
+                  style={styles.button}
+                  onPress={onClose}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.buttonText}>{buttonText === 'Cancel' ? 'OK' : buttonText}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </TouchableOpacity>
       </TouchableOpacity>
@@ -87,9 +115,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   alertContent: {
-    width: '80%',
-    maxWidth: 360,
-    minHeight: 200,
+    width: '85%',
+    maxWidth: 380,
+    minHeight: 220,
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
@@ -131,12 +159,18 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
+  buttonContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center', // Changed from space-between to center for single button, or verify via flex
+    gap: 16,
+    width: '100%',
+  },
   button: {
     backgroundColor: '#ffd800',
     borderRadius: 12,
     paddingVertical: 12,
-    paddingHorizontal: 32,
-    minWidth: 120,
+    paddingHorizontal: 24,
+    minWidth: 100,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#ffd800',
@@ -145,10 +179,21 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 8,
   },
+  cancelButton: {
+    backgroundColor: '#333',
+    borderWidth: 1,
+    borderColor: '#666',
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+  confirmButton: {
+    backgroundColor: '#00ff44', // Green for positive action
+    shadowColor: '#00ff44',
+  },
   buttonText: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#000',
+    color: '#fff', // Default white, override to black for confirm if needed
   },
 });
 

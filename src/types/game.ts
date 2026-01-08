@@ -116,6 +116,10 @@ export interface BattleRoomConfig {
   entryFee: number;
   /** Prize pool in SOL */
   prizePool: number;
+  /** Whether room is custom (private with ID) */
+  isCustom?: boolean;
+  /** Custom ID for joining existing room */
+  customId?: string;
 }
 
 /**
@@ -150,6 +154,8 @@ export interface BattlePlayer {
 export interface BattleRoomState {
   /** Room ID */
   roomId: string;
+  /** Custom 6-digit ID (if custom room) */
+  customId?: string;
   /** Room configuration */
   config: BattleRoomConfig;
   /** List of players */

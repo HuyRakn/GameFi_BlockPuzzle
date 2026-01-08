@@ -24,15 +24,18 @@ export default function App() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('HOME');
   const [selectedMode, setSelectedMode] = useState<GameMode>('CLASSIC');
   const [battleRoomConfig, setBattleRoomConfig] = useState<BattleRoomConfig | null>(null);
+  const [initialRoomId, setInitialRoomId] = useState<string | undefined>(undefined);
 
   /**
    * Handle navigation to game screen with selected mode
    * @param mode - Selected game mode
    * @param roomConfig - Battle room configuration (for BATTLE_ROYALE mode)
+   * @param roomId - Optional room ID to join directly
    */
-  const handlePlay = (mode: GameMode, roomConfig?: BattleRoomConfig) => {
+  const handlePlay = (mode: GameMode, roomConfig?: BattleRoomConfig, roomId?: string) => {
     setSelectedMode(mode);
     setBattleRoomConfig(roomConfig || null);
+    setInitialRoomId(roomId);
     setCurrentScreen('GAME');
   };
 
@@ -41,24 +44,26 @@ export default function App() {
    */
   const handleBack = () => {
     setCurrentScreen('HOME');
+    setInitialRoomId(undefined); // Reset room ID on back
   };
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <WalletProvider>
-        <View style={styles.container}>
-          <StatusBar hidden={false} style="light" translucent={true} />
-          {currentScreen === 'HOME' ? (
-            <HomeScreen onPlay={handlePlay} />
-          ) : (
-              <GameScreen 
-                onBack={handleBack} 
+          <View style={styles.container}>
+            <StatusBar hidden={false} style="light" translucent={true} />
+            {currentScreen === 'HOME' ? (
+              <HomeScreen onPlay={handlePlay} />
+            ) : (
+              <GameScreen
+                onBack={handleBack}
                 gameMode={selectedMode}
                 battleRoomConfig={battleRoomConfig}
+                initialRoomId={initialRoomId}
               />
-          )}
-        </View>
+            )}
+          </View>
         </WalletProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

@@ -1,122 +1,109 @@
-# Block Puzzle - React Native Game
+# Block Puzzle Battle Royale 🏆
 
-A professional Block Puzzle game built with React Native (Expo), refactored from Android Native to React Native with TypeScript. **Fully integrated with original game assets, images, sounds, and animations.**
+A competitive, blockchain-integrated Block Puzzle game built with React Native (Expo) and Solana. Players compete in real-time battles, wagering SOL to enter rooms and winning prize pools stored safely in an escrow-based backend.
 
-## Features
+## ✨ Features
 
-- 🎮 Classic Block Puzzle gameplay
-- 📱 React Native (Expo) for cross-platform support
-- 💻 TypeScript with proper type definitions
-- 🎯 Professional code structure with documentation
-- 🎨 **Original game assets integrated** (images, sounds, UI)
-- 🔊 **Sound effects and background music**
-- 🖼️ **Original game graphics and animations**
+- **P2E Battle Royale Mode**: Join 1v1 or Multiplayer (up to 10 players) rooms.
+- **Solana Integration**: Connect Phantom/Solflare wallets, pay entry fees in SOL.
+- **Secure Escrow System**: Entry fees are held in a secure backend wallet and released automatically to winners.
+- **On-Chain Verification**: Backend validates all transactions directly on the Solana blockchain to prevent fraud.
+- **Real-Time Gameplay**: Fast-paced block puzzle logic with competitive scoring.
+- **Survival Mode**: Endless single-player mode to practice skills.
+- **Cross-Platform**: Optimized for Android & iOS.
 
-## Tech Stack
+## 🛠 Tech Stack
 
-- **Framework**: React Native (Expo) ~54.0.30
-- **Language**: TypeScript 5.9.2
-- **Styling**: React Native StyleSheet
-- **State Management**: React Hooks
+- **Frontend**: React Native, Expo, TypeScript
+- **Backend**: Node.js, Express.js
+- **Database**: MongoDB (via Mongoose)
+- **Blockchain**: @solana/web3.js
+- **State Management**: React Hooks (Custom hooks for game logic)
 
-## Prerequisites
+## 🚀 Getting Started
 
-- Node.js 18+
-- Android Studio (for Android development)
+### Prerequisites
+
+- Node.js (v18+)
+- npm or yarn
 - Expo CLI
+- MongoDB Cluster (Compass/Atlas)
+- Solana Wallet (Phantom/Solflare)
 
-## Installation
+### Installation
 
-1. Install dependencies:
+1.  **Clone the repository**:
+    ```bash
+    git clone https://github.com/your-repo/block-puzzle.git
+    cd block-puzzle
+    ```
+
+2.  **Install Frontend Dependencies**:
+    ```bash
+    npm install
+    ```
+
+3.  **Install Backend Dependencies**:
+    ```bash
+    cd backend
+    npm install
+    ```
+
+### Configuration
+
+Create a `.env.local` file in the root directory:
+
+```env
+# Solana Configuration
+EXPO_PUBLIC_SOLANA_RPC_URL=https://api.devnet.solana.com
+EXPO_PUBLIC_TREASURY_WALLET=YOUR_TREASURY_WALLET_ADDRESS
+EXPO_PUBLIC_ESCROW_WALLET=YOUR_ESCROW_WALLET_ADDRESS
+ESCROW_WALLET_PRIVATE_KEY=YOUR_ESCROW_PRIVATE_KEY_BASE58
+
+# Backend Configuration
+MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/dbname
+PORT=3000
+```
+
+*Note: Never commit your private keys to Git!*
+
+### Running the App
+
+1.  **Start the Backend**:
+    ```bash
+    cd backend
+    node server.js
+    ```
+
+2.  **Start the Frontend (in a new terminal)**:
+    ```bash
+    npm run android
+    # or
+    npm run ios
+    ```
+
+## 📦 Building for Release (Android APK)
+
+We use EAS (Expo Application Services) or local Gradle builds.
+
+**Option 1: Local Build (Recommended for testing)**
 ```bash
-npm install
+npm run build:apk
 ```
+*Output: `android/app/build/outputs/apk/release/app-release.apk`*
 
-2. Start the development server:
+**Option 2: EAS Cloud Build**
 ```bash
-npm start
+eas build -p android --profile preview
 ```
 
-3. Run on Android:
-```bash
-npx expo run:android
-```
+## 🛡 Security Architecture
 
-Or use Expo Go app:
-- Press `a` to open on Android emulator/device
+- **Transaction Verification**: The backend (`verifyTransaction`) independently verifies every "Payment Sent" claim by querying the Solana blockchain.
+- **Escrow Wallet**: Funds are not held by clients. The backend controls the distribution of prizes.
+- **Replay Protection**: Transaction signatures are stored in MongoDB to prevent replay attacks.
+- **Auto-Refund**: A Cron job (`node-cron`) runs hourly to refund players in stale/cancelled rooms to ensure no funds are lost.
 
-**Note**: Nếu gặp lỗi dependencies, chạy:
-```bash
-npm install --legacy-peer-deps
-```
+## 📄 License
 
-## Project Structure
-
-```
-.
-├── src/
-│   ├── components/      # React components
-│   │   ├── GameBoard.tsx
-│   │   └── NextBlockPreview.tsx
-│   ├── hooks/           # Custom React hooks
-│   │   └── useBlockPuzzle.ts
-│   ├── screens/         # App screens
-│   │   ├── GameScreen.tsx
-│   │   └── HomeScreen.tsx
-│   ├── types/           # TypeScript types
-│   │   └── game.ts
-│   └── utils/           # Utility functions
-│       ├── blockTypes.ts
-│       └── gameLogic.ts
-├── App.tsx              # Main app component
-└── package.json
-```
-
-## Game Rules
-
-1. **Place Blocks**: Drag or tap blocks to place them on the 10x20 grid
-2. **Clear Lines**: Fill complete horizontal lines to clear them
-3. **Score Points**: Clear 1, 2, 3, or 4 lines at once for different scores
-4. **Level Up**: Clear 10 lines to advance to the next level (game speeds up)
-5. **Game Over**: Game ends when blocks reach the top row
-
-## Controls
-
-- **Left/Right Arrows**: Move falling block horizontally
-- **Rotate Button**: Rotate block 90 degrees
-- **Drop Button**: Drop block to bottom immediately
-- **Pause Button**: Pause/resume game
-
-## Assets Integration
-
-✅ **All original assets integrated:**
-- 43 game images (cells, blocks, buttons, UI elements)
-- 17 sound files (click, delete lines, game over, soundtrack, etc.)
-- Original CSS and fonts
-- Background images and menu graphics
-- Logo and branding assets
-
-✅ **Sound System:**
-- Background music (soundtrack)
-- Sound effects (click, shift piece, delete lines, game over)
-- Mute/unmute functionality
-- Volume control
-
-✅ **UI/UX:**
-- Original game colors and design
-- Original button graphics
-- Original cell and block sprites
-- Original score boards and info panels
-
-## Development Notes
-
-- Game logic is fully ported from original HTML5/JavaScript version
-- All functions have proper TypeScript documentation
-- Code follows React Native best practices
-- **All original assets are integrated and working**
-- Ready for Solana integration (next step)
-
-## License
-
-MIT
-
+This project is licensed under the MIT License.

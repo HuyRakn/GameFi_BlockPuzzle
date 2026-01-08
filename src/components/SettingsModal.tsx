@@ -105,43 +105,38 @@ export function SettingsModal({ visible, onClose, onDailyChallenge }: SettingsMo
           onPress={(e) => e.stopPropagation()}
         >
           <Image source={Images.msgBox} style={styles.modalFrame} resizeMode="stretch" />
-          
+
           <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.7}>
             <Image source={Images.btnExit} style={styles.closeIcon} resizeMode="contain" />
           </TouchableOpacity>
 
-          <View style={styles.content}>
+          <View style={[styles.content, !connected && styles.contentDisconnected]}>
             <Text style={styles.title}>Settings</Text>
 
             {connected && publicKey ? (
               <>
                 {/* Wallet Address Section */}
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>Wallet Address</Text>
-                  <View style={styles.addressRow}>
-                    <Text style={styles.walletAddress} numberOfLines={1}>
-                      {publicKey.toBase58().slice(0, 8)}...{publicKey.toBase58().slice(-8)}
-                    </Text>
-                    <TouchableOpacity onPress={handleCopyAddress} activeOpacity={0.7} style={styles.copyButton}>
-                      <View style={styles.copyIcon}>
-                        <View style={styles.copyIconRect1} />
-                        <View style={styles.copyIconRect2} />
-                      </View>
-                    </TouchableOpacity>
+                <View style={styles.infoContainer}>
+                  {/* Wallet Address Card */}
+                  <View style={styles.infoCard}>
+                    <Text style={styles.infoLabel}>WALLET ADDRESS</Text>
+                    <View style={styles.infoRow}>
+                      <Text style={styles.walletValue} numberOfLines={1}>
+                        {publicKey.toBase58().slice(0, 6)}...{publicKey.toBase58().slice(-6)}
+                      </Text>
+                      <TouchableOpacity onPress={handleCopyAddress} activeOpacity={0.7} style={styles.iconButton}>
+                        <Image source={{ uri: 'https://img.icons8.com/ios-glyphs/30/ffffff/copy.png' }} style={styles.actionIcon} resizeMode="contain" />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
 
-                {/* Balance Section */}
-                <View style={styles.section}>
-                  <View style={styles.balanceHeader}>
-                    <Text style={styles.sectionLabel}>Balance</Text>
-                    <TouchableOpacity onPress={handleRefreshBalance} activeOpacity={0.7} style={styles.refreshButton}>
-                      <View style={styles.refreshIcon}>
-                        <View style={styles.refreshArrow} />
-                      </View>
-                    </TouchableOpacity>
+                  {/* Balance Card */}
+                  <View style={styles.infoCard}>
+                    <Text style={styles.infoLabel}>BALANCE</Text>
+                    <View style={styles.infoRow}>
+                      <Text style={styles.balanceValue}>{balance.toFixed(4)} SOL</Text>
+                    </View>
                   </View>
-                  <Text style={styles.balanceValue}>{balance.toFixed(4)} SOL</Text>
                 </View>
               </>
             ) : (
@@ -241,6 +236,10 @@ const styles = StyleSheet.create({
     zIndex: 1,
     alignItems: 'center',
   },
+  contentDisconnected: {
+    paddingBottom: 70, // Balance with paddingTop to center content
+    justifyContent: 'center',
+  },
   title: {
     fontSize: Math.min(SCREEN_WIDTH * 0.07, 32),
     fontWeight: 'bold',
@@ -251,91 +250,56 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 4,
   },
-  section: {
-    width: '85%',
-    marginBottom: 18,
+  // ... (keeping other styles)
+  infoContainer: {
+    width: '100%',
+    gap: 16,
+    marginBottom: 20,
   },
-  sectionLabel: {
-    fontSize: 15,
+  infoCard: {
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 216, 0, 0.2)',
+  },
+  infoLabel: {
+    fontSize: 11,
     color: '#ffd800',
-    fontWeight: '600',
-    marginBottom: 3,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 4,
+    opacity: 0.9,
   },
-  addressRow: {
+  infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
   },
-  walletAddress: {
-    flex: 1,
-    fontSize: 14,
+  walletValue: {
+    fontSize: 16,
     color: '#fff',
     fontFamily: 'monospace',
+    fontWeight: '500',
     letterSpacing: 0.5,
   },
-  copyButton: {
-    padding: 6,
-    justifyContent: 'center',
-    alignItems: 'center',
+  balanceValue: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#fff',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
   },
-  copyIcon: {
-    width: 18,
-    height: 18,
-    position: 'relative',
+  iconButton: {
+    padding: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 8,
   },
-  copyIconRect1: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: 12,
-    height: 12,
-    borderWidth: 1.5,
-    borderColor: '#ffd800',
-    borderRadius: 2,
-  },
-  copyIconRect2: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    width: 12,
-    height: 12,
-    borderWidth: 1.5,
-    borderColor: '#ffd800',
-    borderRadius: 2,
-    backgroundColor: 'transparent',
-  },
-  balanceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 1,
-  },
-  refreshButton: {
-    padding: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  refreshIcon: {
-    width: 18,
-    height: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  refreshArrow: {
+  actionIcon: {
     width: 16,
     height: 16,
-    borderWidth: 2,
-    borderColor: '#ffd800',
-    borderRadius: 9,
-    borderTopColor: 'transparent',
-    borderRightColor: 'transparent',
-    position: 'relative',
-  },
-  balanceValue: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#4CAF50',
+    tintColor: '#ddd',
   },
   logoutButton: {
     position: 'absolute',

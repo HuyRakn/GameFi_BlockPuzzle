@@ -1,4 +1,4 @@
-package com.company.blockpuzzle
+package com.gamefi.blockpuzzle
 
 import android.os.Build
 import android.os.Bundle

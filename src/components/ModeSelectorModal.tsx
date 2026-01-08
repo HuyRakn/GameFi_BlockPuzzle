@@ -17,7 +17,7 @@ interface ModeSelectorModalProps {
   /** Whether modal is visible */
   visible: boolean;
   /** Callback when mode is selected */
-  onSelectMode: (mode: GameMode, roomConfig?: BattleRoomConfig) => void;
+  onSelectMode: (mode: GameMode, roomConfig?: BattleRoomConfig, roomId?: string) => void;
   /** Callback when modal is closed */
   onClose: () => void;
 }
@@ -42,12 +42,22 @@ export function ModeSelectorModal({ visible, onSelectMode, onClose }: ModeSelect
   };
 
   /**
-   * Handle room selection
+   * Handle room selection (Create)
    * @param roomConfig - Selected room configuration
    */
   const handleRoomSelected = (roomConfig: BattleRoomConfig) => {
     setShowRoomSelection(false);
     onSelectMode('BATTLE_ROYALE', roomConfig);
+    onClose();
+  };
+
+  /**
+   * Handle room join (Join by ID)
+   * @param roomId - Custom room ID
+   */
+  const handleJoinRoom = (roomId: string) => {
+    setShowRoomSelection(false);
+    onSelectMode('BATTLE_ROYALE', undefined, roomId);
     onClose();
   };
 
@@ -65,7 +75,7 @@ export function ModeSelectorModal({ visible, onSelectMode, onClose }: ModeSelect
             style={styles.modalFrame}
             resizeMode="stretch"
           />
-          
+
           <TouchableOpacity
             style={styles.closeIconButton}
             onPress={onClose}
@@ -80,7 +90,7 @@ export function ModeSelectorModal({ visible, onSelectMode, onClose }: ModeSelect
 
           <View style={styles.content}>
             <Text style={styles.title}>Select Game Mode</Text>
-            
+
             <View style={styles.modesContainer}>
               <TouchableOpacity
                 style={[styles.modeButton, styles.modeButtonPremium]}
@@ -112,10 +122,13 @@ export function ModeSelectorModal({ visible, onSelectMode, onClose }: ModeSelect
         onClose={() => {
           setShowSettings(false);
         }}
-        onDailyChallenge={() => {}}
+        onDailyChallenge={() => { }}
       />
 
       {/* Room Selection Modal for Battle Royale */}
+      {/* 
+          IMPORTANT: RoomSelectionModal supports onJoinRoom for custom ID joining.
+      */}
       <RoomSelectionModal
         visible={showRoomSelection}
         onSelectRoom={handleRoomSelected}
@@ -135,9 +148,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalContent: {
-    width: '94%',
-    maxWidth: 450,
-    minHeight: 550,
+    width: '96%', // Slightly wider relative to screen
+    maxWidth: 500, // Increased max width
+    minHeight: 450, // Reduced height
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
@@ -153,92 +166,98 @@ const styles = StyleSheet.create({
   },
   content: {
     width: '100%',
-    padding: 28,
-    paddingTop: 40,
-    paddingBottom: 60,
+    padding: 24,
+    paddingTop: 45, // Slightly reduced
+    paddingBottom: 45, // Slightly reduced
     zIndex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#ffd800',
-    marginBottom: 28,
-    marginTop: 8,
+    fontSize: 28, // Slightly smaller
+    fontWeight: '900',
+    color: '#fff',
+    marginBottom: 20, // Reduced margin
+    marginTop: 20,
     textAlign: 'center',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 4,
+    textShadowColor: 'rgba(255, 216, 0, 0.6)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 15,
+    fontStyle: 'italic',
+    letterSpacing: 1,
   },
   modesContainer: {
     width: '100%',
-    gap: 12,
-    marginBottom: 0,
+    gap: 12, // Reduced gap
     alignItems: 'center',
   },
   modeButton: {
-    backgroundColor: 'rgba(139, 115, 85, 0.5)',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 216, 0, 0.6)',
-    minHeight: 60,
-    justifyContent: 'center',
+    width: '70%', // Reduced width further
+    backgroundColor: 'rgba(20, 10, 0, 0.6)',
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 216, 0, 0.3)',
     alignItems: 'center',
-    width: '75%',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 6,
   },
   modeButtonPremium: {
-    borderColor: 'rgba(255, 216, 0, 0.8)',
-    backgroundColor: 'rgba(139, 115, 85, 0.5)',
+    backgroundColor: 'rgba(40, 20, 10, 0.7)',
+    borderColor: 'rgba(255, 216, 0, 0.5)',
+    borderWidth: 1.5,
   },
   modeTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: '800',
     color: '#ffd800',
     textAlign: 'center',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 3,
-  },
-  modeDescription: {
-    fontSize: 15,
-    color: '#fff',
-    marginTop: 6,
-    textAlign: 'center',
-    textShadowColor: '#000',
+    marginBottom: 2,
+    textShadowColor: 'rgba(0, 0, 0, 0.8)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
+    letterSpacing: 0.5,
+  },
+  modeDescription: {
+    fontSize: 13,
+    color: '#e0e0e0',
+    textAlign: 'center',
+    fontWeight: '500',
   },
   modeSubtext: {
-    fontSize: 13,
-    color: '#ffd800',
-    marginTop: 4,
+    fontSize: 12,
+    color: '#4CAF50', // Green for prize
+    marginTop: 6,
     textAlign: 'center',
-    fontWeight: '600',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    textShadowColor: 'rgba(0,0,0,1)',
+    textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
   },
   walletRequired: {
     fontSize: 12,
     color: '#ff6b6b',
     marginTop: 8,
-    fontWeight: '600',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
+    fontWeight: 'bold',
+    fontStyle: 'italic',
   },
   closeIconButton: {
     position: 'absolute',
-    top: 24,
-    right: 24,
-    zIndex: 10,
-    padding: 8,
+    top: 35, // Moved inwards
+    right: 35, // Moved inwards
+    zIndex: 20,
+    padding: 4,
+    // Removed background and borders
   },
   closeIcon: {
-    width: 32,
-    height: 32,
+    width: 40, // Increased size
+    height: 40, // Increased size
   },
 });
 

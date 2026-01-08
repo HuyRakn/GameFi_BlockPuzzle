@@ -1,6 +1,7 @@
 /**
  * Waiting Room Modal Component
  * Displays players waiting for battle and shows eliminated players dimmed
+ * Modern Dark/Neon Style
  */
 
 import React from 'react';
@@ -13,12 +14,15 @@ import {
   Image,
   Dimensions,
   ActivityIndicator,
+  Platform,
+  ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Images } from '../constants/assets';
 import { BattleRoomState, BattlePlayer } from '../types/game';
 import { useWallet } from '../contexts/WalletContext';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface WaitingRoomModalProps {
   /** Whether modal is visible */
@@ -38,6 +42,7 @@ interface WaitingRoomModalProps {
  */
 export function WaitingRoomModal({ visible, roomState, onReady, onClose }: WaitingRoomModalProps) {
   const { publicKey } = useWallet();
+  const insets = useSafeAreaInsets();
 
   if (!roomState) {
     return null;
@@ -45,394 +50,434 @@ export function WaitingRoomModal({ visible, roomState, onReady, onClose }: Waiti
 
   const currentPlayer = roomState.players.find(p => p.address === publicKey?.toBase58());
   const isEliminated = currentPlayer?.eliminated || false;
-  const canProceed = roomState.isFull && roomState.allPaid && !roomState.started;
+  // Can proceed if full, all paid, and not started (or if started and we are viewing results/bye)
+  const isFull = roomState.isFull;
+  const allPaid = roomState.allPaid;
+
+  // Logic to determine status message
+  let statusMessage = "Waiting for players...";
+  let statusColor = "#ffd800"; // Gold
+
+  if (!isFull) {
+    statusMessage = `Waiting for ${roomState.config.size - roomState.players.length} Player(s)...`;
+  } else if (!allPaid) {
+    statusMessage = "Waiting for Payments...";
+    statusColor = "#00E0FF"; // Cyan
+  } else if (!roomState.started) {
+    statusMessage = "Ready to Start!";
+    statusColor = "#4CAF50"; // Green
+  }
 
   /**
    * Get display text for player
-   * @param player - Player info
-   * @returns Display text
    */
   const getPlayerDisplay = (player: BattlePlayer): string => {
-    if (player.nickname) {
-      return player.nickname;
-    }
+    if (player.nickname) return player.nickname;
     return `${player.address.slice(0, 4)}...${player.address.slice(-4)}`;
   };
 
-  /**
-   * Get round display text
-   * @returns Round text
-   */
-  const getRoundText = (): string => {
-    if (roomState.currentRound === 1) {
-      return 'Round 1';
-    }
-    if (roomState.config.size === 2) {
-      return 'Final';
-    }
-    if (roomState.currentRound === 2) {
-      return 'Semi-Final';
-    }
-    if (roomState.currentRound === 3) {
-      return 'Final';
-    }
-    return `Round ${roomState.currentRound}`;
-  };
-
   return (
-    <Modal
-      visible={visible}
-      transparent={true}
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-        disabled={!onClose}
-      >
-        <TouchableOpacity
-          style={styles.modalContent}
-          activeOpacity={1}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <Image source={Images.msgBox} style={styles.modalFrame} resizeMode="stretch" />
-          
-          {onClose && (
-            <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.7}>
-              <Image source={Images.btnExit} style={styles.closeIcon} resizeMode="contain" />
+    <View style={[styles.overlay, StyleSheet.absoluteFill]} pointerEvents="auto">
+      <View style={[styles.modalContainer, { marginTop: insets.top + 20 }]}>
+
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>BATTLE ARENA</Text>
+
+          {/* Custom Room ID Display */}
+          {roomState.customId && (
+            <View style={styles.customIdContainer}>
+              <Text style={styles.customIdLabel}>ROOM ID</Text>
+              <TouchableOpacity
+                style={styles.customIdBadge}
+                activeOpacity={0.8}
+              // Could add copy to clipboard here later
+              >
+                <Text style={styles.customIdText}>{roomState.customId}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <View style={styles.badgeContainer}>
+            <View style={[styles.statusBadge, { borderColor: statusColor }]}>
+              <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+              <Text style={[styles.statusText, { color: statusColor }]}>{statusMessage}</Text>
+            </View>
+            <View style={styles.roomInfoBadge}>
+              <Text style={styles.roomInfoText}>Fee: {roomState.config.entryFee} SOL</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Players Grid with ScrollView */}
+        <View style={styles.gridContainer}>
+          <ScrollView
+            style={{ flexGrow: 0 }} // Ensure the ScrollView itself doesn't force expansion
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.playersGrid}>
+              {Array.from({ length: roomState.config.size }).map((_, index) => {
+                const player = roomState.players[index];
+
+                // Determine layout columns
+                const size = roomState.config.size;
+                let columns = 2;
+                if (size > 4) columns = 3;
+                if (size > 9) columns = 4;
+
+                // Simple percentage width calculation with gap accounting
+                // 2 cols: ~48% | 3 cols: ~31% | 4 cols: ~23%
+                const widthPercent = columns === 2 ? '48%' : columns === 3 ? '31%' : '23%';
+
+                const isSlotEmpty = !player;
+
+                if (isSlotEmpty) {
+                  return (
+                    <View
+                      key={`empty-${index}`}
+                      style={[
+                        styles.playerCard,
+                        styles.playerCardEmpty,
+                        { width: widthPercent }
+                      ]}
+                    >
+                      <ActivityIndicator color="rgba(255,255,255,0.2)" />
+                      <Text style={styles.emptyText}>Wait...</Text>
+                    </View>
+                  );
+                }
+
+                const isCurrentPlayer = player.address === publicKey?.toBase58();
+                const isPaid = player.paid;
+                const isEliminatedPlayer = player.eliminated;
+                const isWinner = roomState.winner === player.address;
+
+                return (
+                  <View
+                    key={player.address}
+                    style={[
+                      styles.playerCard,
+                      isCurrentPlayer && styles.playerCardCurrent,
+                      isEliminatedPlayer && styles.playerCardEliminated,
+                      isWinner && styles.playerCardWinner,
+                      { width: widthPercent }
+                    ]}
+                  >
+                    <View style={styles.avatarContainer}>
+                      <Image
+                        source={isCurrentPlayer ? Images.cell01 : Images.cell02}
+                        style={styles.avatar}
+                        resizeMode="contain"
+                      />
+                      {isPaid && <View style={styles.paidBadge}><Text style={styles.checkMark}>✓</Text></View>}
+                    </View>
+
+                    <Text style={[styles.playerName, isCurrentPlayer && styles.playerNameCurrent]} numberOfLines={1}>
+                      {isCurrentPlayer ? 'YOU' : getPlayerDisplay(player)}
+                    </Text>
+
+                    {isEliminatedPlayer ? (
+                      <Text style={styles.statusLabelEliminated}>ELIMINATED</Text>
+                    ) : isWinner ? (
+                      <Text style={styles.statusLabelWinner}>WINNER</Text>
+                    ) : (
+                      <Text style={styles.statusLabelReady}>{isPaid ? 'READY' : 'UNPAID'}</Text>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+
+        {/* Footer Actions */}
+        <View style={styles.footer}>
+          {isFull && !allPaid && (
+            <Text style={styles.footerHint}>
+              {currentPlayer?.paid
+                ? "Waiting for opponents to complete payment..."
+                : "Please complete payment to join."}
+            </Text>
+          )}
+
+          {allPaid && !roomState.started && onReady && (
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={onReady}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionButtonText}>ENTER BATTLE</Text>
             </TouchableOpacity>
           )}
 
-          <View style={styles.content}>
-            <Text style={styles.title}>Waiting Room</Text>
-            
-            {roomState.finished ? (
-              <View style={styles.finishedContainer}>
-                <Text style={styles.finishedText}>
-                  {roomState.winner === publicKey?.toBase58() ? 'You Won!' : 'Battle Finished'}
-                </Text>
-                {roomState.winner && roomState.winner !== publicKey?.toBase58() && (
-                  <Text style={styles.winnerText}>
-                    Winner: {getPlayerDisplay(roomState.players.find(p => p.address === roomState.winner)!)}
-                  </Text>
-                )}
-              </View>
-            ) : (
-              <>
-                <View style={styles.roundContainer}>
-                  <Text style={styles.roundText}>{getRoundText()}</Text>
-                  <Text style={styles.roomInfo}>
-                    {roomState.players.filter(p => !p.eliminated).length} / {roomState.config.size} Players
-                  </Text>
-                </View>
+          {onClose && (
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={onClose}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.closeButtonText}>LEAVE ROOM</Text>
+            </TouchableOpacity>
+          )}
+        </View>
 
-                <View style={styles.playersContainer}>
-                  {roomState.players.map((player, index) => {
-                    const isCurrentPlayer = player.address === publicKey?.toBase58();
-                    const isEliminatedPlayer = player.eliminated;
-                    
-                    return (
-                      <View
-                        key={player.address}
-                        style={[
-                          styles.playerItem,
-                          isEliminatedPlayer && styles.playerItemEliminated,
-                          isCurrentPlayer && styles.playerItemCurrent,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.playerName,
-                            isEliminatedPlayer && styles.playerNameEliminated,
-                            isCurrentPlayer && styles.playerNameCurrent,
-                          ]}
-                        >
-                          {isCurrentPlayer ? 'You' : getPlayerDisplay(player)}
-                        </Text>
-                        {player.paid && (
-                          <Text style={styles.playerPaid}>✓ Paid</Text>
-                        )}
-                        {isEliminatedPlayer && (
-                          <Text style={styles.playerEliminated}>Eliminated</Text>
-                        )}
-                        {player.hasBye && (
-                          <Text style={styles.playerBye}>🎁 Bye (Auto Advance)</Text>
-                        )}
-                        {!isEliminatedPlayer && roomState.started && (
-                          <Text style={styles.playerScore}>Score: {player.score.toLocaleString()}</Text>
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
-
-                {!roomState.isFull && (
-                  <View style={styles.waitingContainer}>
-                    <ActivityIndicator size="small" color="#ffd800" />
-                    <Text style={styles.waitingText}>
-                      Waiting for {roomState.config.size - roomState.players.length} more player(s)...
-                    </Text>
-                  </View>
-                )}
-
-                {roomState.isFull && !roomState.allPaid && (
-                  <View style={styles.waitingContainer}>
-                    <ActivityIndicator size="small" color="#ffd800" />
-                    <Text style={styles.waitingText}>
-                      Waiting for all players to pay...
-                    </Text>
-                  </View>
-                )}
-
-                {canProceed && !isEliminated && !currentPlayer?.hasBye && (
-                  <TouchableOpacity
-                    style={styles.readyButton}
-                    onPress={onReady}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.readyButtonText}>Ready to Start</Text>
-                  </TouchableOpacity>
-                )}
-
-                {roomState.started && currentPlayer?.hasBye && (
-                  <View style={styles.byeContainer}>
-                    <Text style={styles.byeText}>
-                      🎁 You have a BYE! You automatically advance to the next round.
-                    </Text>
-                    <Text style={styles.byeSubtext}>
-                      Waiting for other matches to complete...
-                    </Text>
-                  </View>
-                )}
-              </>
-            )}
-          </View>
-        </TouchableOpacity>
-      </TouchableOpacity>
-    </Modal>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    justifyContent: 'center',
+    backgroundColor: 'rgba(5, 5, 10, 0.9)', // Deep dark background
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  modalContent: {
+  modalContainer: {
     width: '90%',
-    maxWidth: 450,
-    minHeight: 400,
-    position: 'relative',
+    maxWidth: 400,
+    backgroundColor: 'rgba(20, 20, 30, 0.95)',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 216, 0, 0.2)',
+    overflow: 'hidden',
+    padding: 24,
+    shadowColor: '#ffd800',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 10,
+    maxHeight: '80%',
+  },
+  header: {
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalFrame: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: '100%',
-    height: '100%',
-  },
-  closeButton: {
-    position: 'absolute',
-    top: 24,
-    right: 24,
-    zIndex: 10,
-    padding: 8,
-  },
-  closeIcon: {
-    width: 32,
-    height: 32,
-  },
-  content: {
-    width: '100%',
-    padding: 32,
-    paddingTop: 60,
-    paddingBottom: 40,
-    zIndex: 1,
-    alignItems: 'center',
+    marginBottom: 30,
   },
   title: {
-    fontSize: Math.min(SCREEN_WIDTH * 0.07, 28),
-    fontWeight: 'bold',
-    color: '#ffd800',
-    marginBottom: 20,
-    textAlign: 'center',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 4,
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#fff',
+    letterSpacing: 1,
+    textShadowColor: 'rgba(255, 216, 0, 0.5)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
+    marginBottom: 16,
+    fontStyle: 'italic',
   },
-  roundContainer: {
-    width: '100%',
+  customIdContainer: {
     alignItems: 'center',
-    marginBottom: 20,
-    padding: 12,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-    borderRadius: 8,
+    marginBottom: 16,
   },
-  roundText: {
-    fontSize: 20,
+  customIdLabel: {
+    color: '#888',
+    fontSize: 10,
     fontWeight: 'bold',
-    color: '#ffd800',
+    letterSpacing: 2,
     marginBottom: 4,
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
   },
-  roomInfo: {
-    fontSize: 14,
-    color: '#fff',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-  playersContainer: {
-    width: '100%',
-    gap: 8,
-    marginBottom: 20,
-    maxHeight: 300,
-  },
-  playerItem: {
-    backgroundColor: 'rgba(139, 115, 85, 0.6)',
-    borderRadius: 8,
-    padding: 12,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 216, 0, 0.5)',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  playerItemEliminated: {
-    opacity: 0.4,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    borderColor: 'rgba(100, 100, 100, 0.3)',
-  },
-  playerItemCurrent: {
+  customIdBadge: {
+    backgroundColor: 'rgba(255, 216, 0, 0.15)',
+    borderWidth: 1,
     borderColor: '#ffd800',
-    borderWidth: 2,
-    backgroundColor: 'rgba(255, 216, 0, 0.2)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
-  playerName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#fff',
-    flex: 1,
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-  playerNameEliminated: {
-    color: '#999',
-    textDecorationLine: 'line-through',
-  },
-  playerNameCurrent: {
+  customIdText: {
     color: '#ffd800',
-    fontWeight: 'bold',
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: 4,
+    textShadowColor: 'rgba(255, 216, 0, 0.5)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
   },
-  playerPaid: {
-    fontSize: 12,
-    color: '#4CAF50',
-    marginLeft: 8,
-    fontWeight: '600',
+  badgeContainer: {
+    flexDirection: 'row',
+    gap: 12,
   },
-  playerEliminated: {
-    fontSize: 12,
-    color: '#ff6b6b',
-    marginLeft: 8,
-    fontWeight: '600',
-  },
-  playerScore: {
-    fontSize: 12,
-    color: '#ffd800',
-    marginLeft: 8,
-    fontWeight: '600',
-  },
-  waitingContainer: {
+  statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
     gap: 8,
-    marginTop: 12,
   },
-  waitingText: {
-    fontSize: 14,
-    color: '#fff',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  readyButton: {
-    backgroundColor: '#ffd800',
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 32,
-    marginTop: 20,
-    minWidth: 200,
+  statusText: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  roomInfoBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  roomInfoText: {
+    color: '#ccc',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  // Players Grid
+  gridContainer: {
+    marginBottom: 20,
+    width: '100%',
+    flexGrow: 0,
+    flexShrink: 1, // Ensure it shrinks if max height is reached
+  },
+  scrollContent: {
+    paddingVertical: 4,
+    flexGrow: 0,
+  },
+  playersGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center', // Center alignment implies fewer gaps issues
+    gap: 8,
+  },
+  playerCard: {
+    // width set dynamically
+    // aspectRatio removed to allow auto-height based on content
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderRadius: 16,
+    padding: 12,
+    alignItems: 'center',
+    justifyContent: 'center', // Center content vertically
+    gap: 8, // Consistent spacing between elements (Avatar, Name, Status)
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  playerCardEmpty: {
+    borderStyle: 'dashed',
+    justifyContent: 'center',
+    minHeight: 110, // Ensure minimum height for consistency
+    gap: 8,
+  },
+  playerCardCurrent: {
+    borderColor: '#ffd800',
+    backgroundColor: 'rgba(255, 216, 0, 0.05)',
+  },
+  playerCardEliminated: {
+    opacity: 0.5,
+    backgroundColor: 'rgba(20, 0, 0, 0.5)',
+  },
+  playerCardWinner: {
+    borderColor: '#4CAF50',
+    backgroundColor: 'rgba(76, 175, 80, 0.1)',
+  },
+
+  emptyText: {
+    color: 'rgba(255, 255, 255, 0.3)',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  avatarContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#333',
+    marginBottom: 4, // Reduced margin
+    position: 'relative',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  avatar: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 24,
+  },
+  paidBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#4CAF50',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#1e1e1e',
+  },
+  checkMark: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  playerName: {
+    color: '#aaa',
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  playerNameCurrent: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+  statusLabelReady: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#666',
+    letterSpacing: 1,
+  },
+  statusLabelEliminated: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#ff4444',
+  },
+  statusLabelWinner: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#4CAF50',
+  },
+
+  // Footer
+  footer: {
+    alignItems: 'center',
+    gap: 16,
+  },
+  footerHint: {
+    color: '#888',
+    fontSize: 13,
+    textAlign: 'center',
+    fontStyle: 'italic',
+  },
+  actionButton: {
+    width: '100%',
+    backgroundColor: '#ffd800',
+    paddingVertical: 16,
+    borderRadius: 16,
+    alignItems: 'center',
     shadowColor: '#ffd800',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    shadowRadius: 12,
+    elevation: 5,
   },
-  readyButtonText: {
-    fontSize: 18,
-    fontWeight: 'bold',
+  actionButtonText: {
     color: '#000',
-  },
-  finishedContainer: {
-    alignItems: 'center',
-    padding: 20,
-  },
-  finishedText: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#ffd800',
-    marginBottom: 12,
-    textShadowColor: '#000',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 4,
-  },
-  winnerText: {
     fontSize: 16,
-    color: '#fff',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
+    fontWeight: '900',
+    letterSpacing: 1,
   },
-  byeContainer: {
-    width: '100%',
-    marginTop: 20,
-    padding: 16,
-    backgroundColor: 'rgba(76, 175, 80, 0.2)',
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#4CAF50',
-    alignItems: 'center',
+  closeButton: {
+    padding: 12,
   },
-  byeText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#4CAF50',
-    textAlign: 'center',
-    marginBottom: 8,
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-  byeSubtext: {
-    fontSize: 14,
-    color: '#fff',
-    textAlign: 'center',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
+  closeButtonText: {
+    color: '#ff4444', // Red for destructive action
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 1,
+  }
 });
-

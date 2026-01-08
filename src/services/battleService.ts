@@ -5,18 +5,15 @@
 
 import { BattleRoomState, BattleRoomConfig, BattlePlayer } from '../types/game';
 
+import { getBackendUrl } from '../utils/getCluster';
+
 /**
  * Get backend URL from environment variables
  * @returns Backend URL string
  * @throws Error if EXPO_PUBLIC_BACKEND_URL is not configured
  */
-function getBackendUrl(): string {
-  const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
-  if (!backendUrl) {
-    throw new Error('EXPO_PUBLIC_BACKEND_URL is not configured in .env.local');
-  }
-  return backendUrl;
-}
+// Replaced by import from utils/getCluster
+// function getBackendUrl(): string { ... }
 
 /**
  * Create a new battle room
@@ -37,6 +34,7 @@ export async function createBattleRoom(
       size: config.size,
       entryFee: config.entryFee,
       playerAddress,
+      isCustom: config.isCustom,
     }),
   });
 

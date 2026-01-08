@@ -39,7 +39,7 @@ const INITIAL_STATE: GameState = {
  * @param config - Game configuration
  * @returns Game state and control functions
  */
-export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG) {
+export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG, isActive: boolean = true) {
   const [gameState, setGameState] = useState<GameState>(INITIAL_STATE);
   const gameLoopRef = useRef<NodeJS.Timeout | null>(null);
   const lastUpdateRef = useRef<number>(Date.now());
@@ -102,12 +102,12 @@ export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG) {
       const linesCleared = clearFullLines(newGrid);
       const scoreIncrease = calculateScore(linesCleared, prev.level, config);
       const newLines = prev.lines + linesCleared;
-      
+
       // Play sound for cleared lines
       if (linesCleared > 0) {
         soundManager.playSound('deleteLines');
       }
-      
+
       // Level up check
       const newLevel = Math.floor(newLines / config.levelUpLines) + 1;
       const levelIncreased = newLevel > prev.level;
@@ -118,7 +118,7 @@ export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG) {
 
       // Check if new block can be placed
       const canPlace = canPlaceBlock(newGrid, newFallingBlock.shape, newFallingBlock.position);
-      
+
       // Update drop interval if level increased
       if (levelIncreased) {
         dropIntervalRef.current = getDropInterval(newLevel);
@@ -149,7 +149,7 @@ export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG) {
       }
 
       const newPosition = moveFallingBlock(prev.grid, prev.fallingBlock, direction);
-      
+
       if (newPosition) {
         // If moving down, check if should place immediately
         if (direction === 'down') {
@@ -157,7 +157,7 @@ export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG) {
             ...prev.fallingBlock,
             position: newPosition
           }, 'down');
-          
+
           if (!canMoveDown) {
             // Can't move down further, place block in next tick
             setTimeout(() => placeFallingBlock(), 50);
@@ -188,7 +188,7 @@ export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG) {
       }
 
       const rotated = rotateFallingBlock(prev.grid, prev.fallingBlock);
-      
+
       if (rotated) {
         return {
           ...prev,
@@ -257,7 +257,7 @@ export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG) {
    * Game loop - auto drop falling block
    */
   useEffect(() => {
-    if (gameState.gameOver || gameState.paused || !gameState.fallingBlock) {
+    if (gameState.gameOver || gameState.paused || !gameState.fallingBlock || !isActive) {
       if (gameLoopRef.current) {
         clearInterval(gameLoopRef.current);
         gameLoopRef.current = null;
@@ -276,7 +276,7 @@ export function useBlockPuzzle(config: GameConfig = DEFAULT_CONFIG) {
 
         if (elapsed >= dropIntervalRef.current) {
           const newPosition = moveFallingBlock(prev.grid, prev.fallingBlock, 'down');
-          
+
           if (newPosition) {
             lastUpdateRef.current = now;
             return {

@@ -4,19 +4,22 @@
  * Refactored: Level in header, enlarged stats and game board, fixed bottom row visibility
  */
 
-import React, { useState, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  TouchableOpacity, 
-  Image, 
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Image,
   ImageBackground,
   Modal,
   Dimensions,
-  Platform
+  Platform,
+  Alert
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWallet } from '../contexts/WalletContext';
 import { GameBoard } from '../components/GameBoard';
 import { NextBlockPreview } from '../components/NextBlockPreview';
 import { LevelGrid } from '../components/LevelGrid';
@@ -33,6 +36,8 @@ import { WaitingRoomModal } from '../components/WaitingRoomModal';
 import { CountdownModal } from '../components/CountdownModal';
 import { BattleTimer } from '../components/BattleTimer';
 import { BattleResultsModal } from '../components/BattleResultsModal';
+import { CustomAlert } from '../components/CustomAlert';
+import * as userService from '../services/userService';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -57,6 +62,8 @@ interface GameScreenProps {
   gameMode: GameMode;
   /** Battle room configuration when in Battle Royale mode */
   battleRoomConfig?: BattleRoomConfig | null;
+  /** Optional initial room ID to join (for Custom Rooms) */
+  initialRoomId?: string;
 }
 
 /**
@@ -64,22 +71,101 @@ interface GameScreenProps {
  * @param props - Component props
  * @returns Rendered game screen
  */
-export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenProps) {
+export function GameScreen({ onBack, gameMode, battleRoomConfig, initialRoomId }: GameScreenProps) {
   const insets = useSafeAreaInsets();
+
+  const isBattleMode = gameMode === 'BATTLE_ROYALE';
+  const battleGame = useBattleGame();
+  const { publicKey } = useWallet();
+
+  // Determine if we should show the waiting room logic (Lobby Phase)
+  // This phase includes Waiting for players AND Payment phase.
+  // We ONLY show the game board when we reach COUNTDOWN or PLAYING or RESULTS.
+  const isLobbyPhase = isBattleMode && (
+    battleGame.gameState === 'WAITING_ROOM' ||
+    battleGame.gameState === 'PAYMENT'
+  );
+
   const {
     gameState,
     newGame,
     moveBlock,
     rotateBlock,
     dropBlock,
-    togglePause
-  } = useBlockPuzzle(DEFAULT_CONFIG);
+    togglePause,
+    setBestScore
+  } = useBlockPuzzle(DEFAULT_CONFIG, !isLobbyPhase);
+
+  // Load High Score
+  useEffect(() => {
+    if (!publicKey) return;
+
+    const loadHighScore = async () => {
+      try {
+        const getModeKey = () => {
+          if (gameMode === 'SURVIVAL') return 'survival';
+          if (gameMode === 'CLASSIC') return 'classic';
+          return null;
+        };
+        const modeKey = getModeKey();
+        if (!modeKey) return;
+
+        // 1. Try Load from DB
+        let dbScore = 0;
+        try {
+          const userProfile = await userService.getUserProfile(publicKey.toBase58());
+          dbScore = userProfile.highScores[modeKey] || 0;
+        } catch (e) {
+          // Silent fail or minimal warn
+        }
+
+        // 2. Also check local AsyncStorage as backup/sync (optimization)
+        const localKey = `highscore_${gameMode}_${publicKey}`;
+        const localScoreStr = await AsyncStorage.getItem(localKey);
+        const localScore = localScoreStr ? parseInt(localScoreStr, 10) : 0;
+
+        // Use maximum of both (Sync logic)
+        const finalBest = Math.max(dbScore, localScore);
+
+        setBestScore(finalBest);
+
+        // If DB is stale compared to local, sync up
+        if (localScore > dbScore) {
+          userService.updateHighScore(publicKey.toBase58(), gameMode as any, localScore);
+        }
+
+      } catch (error) {
+        console.warn('Failed to load high score:', error);
+      }
+    };
+
+    loadHighScore();
+  }, [publicKey, gameMode, setBestScore]);
+
+  // Save High Score on Game Over or New Record
+  useEffect(() => {
+    if (!publicKey || !gameState.gameOver) return;
+
+    const saveHighScore = async () => {
+      try {
+        const key = `highscore_${gameMode}_${publicKey}`;
+        const currentHigh = await AsyncStorage.getItem(key);
+        const savedVal = currentHigh ? parseInt(currentHigh, 10) : 0;
+
+        if (gameState.score > savedVal) {
+          await AsyncStorage.setItem(key, gameState.score.toString());
+        }
+      } catch (error) {
+        console.warn('Failed to save high score:', error);
+      }
+    };
+
+    saveHighScore();
+  }, [gameState.gameOver, gameState.score, publicKey, gameMode]);
 
   const { paySurvivalFee, payClassicFee, payBattleRoyaleEntry, stakeDailyChallenge, isProcessing } = useGameTransactions();
-  const { publicKey } = useWallet();
-  
-  const isBattleMode = gameMode === 'BATTLE_ROYALE';
-  const battleGame = useBattleGame();
+
+
 
   const [showGameOver, setShowGameOver] = useState(false);
   const [showPauseModal, setShowPauseModal] = useState(false);
@@ -92,10 +178,14 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
   } | null>(null);
   const [hasPaidEntry, setHasPaidEntry] = useState(false);
   const [lastPaidLevel, setLastPaidLevel] = useState(0);
-  
-  const [showWaitingRoom, setShowWaitingRoom] = useState(false);
-  const [showCountdown, setShowCountdown] = useState(false);
-  const [showResults, setShowResults] = useState(false);
+
+  // Game Loop
+  const [lastTime, setLastTime] = useState(0);
+  const animationFrameId = useRef<number>(0);
+
+  // Custom Alert State
+  const [showExitAlert, setShowExitAlert] = useState(false);
+
   const [battleTimer, setBattleTimer] = useState(180);
   const [battleTimerActive, setBattleTimerActive] = useState(false);
 
@@ -117,7 +207,10 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
         await soundManager.initialize();
         await soundManager.preloadSounds();
         setTimeout(() => {
-          soundManager.playSound('soundtrack', { loop: true, volume: 0.4 }).catch(() => {});
+          // Only play soundtrack if we are active game (or handle lobby music differently later)
+          if (!isLobbyPhase) {
+            soundManager.playSound('soundtrack', { loop: true, volume: 0.4 }).catch(() => { });
+          }
         }, 500);
       } catch (error) {
         console.warn('Failed to initialize sounds:', error);
@@ -127,24 +220,24 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
     initSounds();
 
     return () => {
-      soundManager.stopSound('soundtrack').catch(() => {});
-      soundManager.cleanup().catch(() => {});
+      soundManager.stopSound('soundtrack').catch(() => { });
+      soundManager.cleanup().catch(() => { });
     };
-  }, []);
+  }, [isLobbyPhase]);
 
   /**
    * Handle game over
    */
   useEffect(() => {
-    if (gameState.gameOver && !showGameOver) {
+    if (gameState.gameOver && !showGameOver && !isLobbyPhase) {
       setShowGameOver(true);
-      soundManager.playSound('gameOver').catch(() => {});
+      soundManager.playSound('gameOver').catch(() => { });
     }
-  }, [gameState.gameOver, showGameOver]);
+  }, [gameState.gameOver, showGameOver, isLobbyPhase]);
 
+  // ... (Keeping payment logic for Classic/Survival)
   /**
    * Handle classic mode level up payment (after level 7)
-   * Only triggers when level increases to 8
    */
   useEffect(() => {
     if (gameMode === 'CLASSIC' && gameState.level === 8 && lastPaidLevel < 8 && !gameState.paused) {
@@ -164,14 +257,13 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
   }, [gameState.level, gameState.paused, gameMode, lastPaidLevel, payClassicFee, togglePause]);
 
   /**
-   * Handle survival mode level up payment
-   * Fee at level 6, then every 3 levels (10, 13, 16...)
-   */
+  * Handle survival mode level up payment
+  */
   useEffect(() => {
     if (gameMode === 'SURVIVAL' && gameState.level > 5 && gameState.level !== lastPaidLevel) {
       const fee = calculateSurvivalFee(gameState.level);
       const previousFee = calculateSurvivalFee(gameState.level - 1);
-      
+
       if (fee > previousFee && !gameState.paused) {
         setPaymentConfig({
           amount: fee,
@@ -186,16 +278,47 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
     }
   }, [gameState.level, gameState.paused, gameMode, lastPaidLevel, paySurvivalFee, togglePause]);
 
+
   /**
    * Initialize battle game when room config is provided
    */
+  const joinAttempted = React.useRef(false);
+
+  /**
+   * Initialize battle game: Join existing room or Create new one
+   */
   useEffect(() => {
-    if (isBattleMode && battleRoomConfig && !battleGame.roomState) {
-      battleGame.initializeBattle(battleRoomConfig).catch((error) => {
-        console.error('[GameScreen] Failed to initialize battle:', error);
-      });
-    }
-  }, [isBattleMode, battleRoomConfig, battleGame]);
+    if (!isBattleMode || battleGame.roomState || joinAttempted.current) return;
+
+    const initGame = async () => {
+      joinAttempted.current = true; // Mark as attempted
+      try {
+        if (initialRoomId) {
+          // Join existing room
+          await battleGame.joinRoom(initialRoomId);
+        } else if (battleRoomConfig) {
+          if (battleRoomConfig.customId) {
+            // If config has customId, it means specific room join (from Custom Join Tab)
+            await battleGame.joinRoom(battleRoomConfig.customId);
+          } else {
+            // Create new room
+            await battleGame.initializeBattle(battleRoomConfig);
+          }
+        }
+      } catch (error: any) {
+        console.error('[GameScreen] Failed to init battle:', error);
+        // Fallback alert just in case, but modal usually catches this now.
+        // We still keep it to prevent getting stuck in a "loading" state if something weird happens.
+        Alert.alert(
+          'Error',
+          'Failed to join the room. Returning to menu.',
+          [{ text: 'OK', onPress: onBack }]
+        );
+      }
+    };
+
+    initGame();
+  }, [isBattleMode, battleRoomConfig, initialRoomId, battleGame, onBack]);
 
   /**
    * Handle battle payment when room is full
@@ -211,7 +334,7 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
       const currentPlayer = battleGame.roomState.players.find(
         p => p.address === publicKey?.toBase58()
       );
-      
+
       if (currentPlayer && !currentPlayer.paid) {
         const entryFee = battleRoomConfig.entryFee;
         setPaymentConfig({
@@ -226,7 +349,7 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
           },
         });
         setShowPaymentModal(true);
-        togglePause();
+        // We don't need to pause game here because `isActive` is false during Lobby Phase
       }
     }
   }, [
@@ -237,7 +360,6 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
     paymentConfig,
     payBattleRoyaleEntry,
     battleGame,
-    togglePause,
     publicKey,
   ]);
 
@@ -255,12 +377,22 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
   /**
    * Handle back button press
    */
+  /**
+   * Handle back button press with Safe Exit
+   */
   const handleBack = () => {
-    if (gameState.paused) {
+    // If lobby or battle mode, normal behavior (or handle differently)
+    if (isLobbyPhase || isBattleMode) {
       onBack();
+      return;
+    }
+
+    // Single player modes: Confirm exit and save
+    if (!gameState.gameOver) {
+      togglePause(); // Ensure paused
+      setShowExitAlert(true);
     } else {
-      togglePause();
-      setShowPauseModal(true);
+      onBack();
     }
   };
 
@@ -283,7 +415,6 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
   const handleContinue = () => {
     togglePause();
     setShowPauseModal(false);
-    soundManager.playSound('click').catch(() => {});
   };
 
   /**
@@ -291,8 +422,25 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
    */
   const handleExit = () => {
     setShowPauseModal(false);
+    setShowExitAlert(true);
+    soundManager.playSound('click').catch(() => { });
+  };
+
+  // Logic for saving and quitting
+  const handleSaveAndQuit = async () => {
+    setShowExitAlert(false);
+    if (publicKey) {
+      const key = `highscore_${gameMode}_${publicKey}`;
+      const currentHigh = await AsyncStorage.getItem(key);
+      const savedVal = currentHigh ? parseInt(currentHigh, 10) : 0;
+
+      if (gameState.score > savedVal) {
+        await AsyncStorage.setItem(key, gameState.score.toString());
+        userService.updateHighScore(publicKey.toBase58(), gameMode as any, gameState.score)
+          .catch(err => console.warn('Exit Save Error:', err));
+      }
+    }
     onBack();
-    soundManager.playSound('click').catch(() => {});
   };
 
   /**
@@ -303,7 +451,7 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
     setHasPaidEntry(false);
     setLastPaidLevel(0);
     newGame();
-    soundManager.playSound('click').catch(() => {});
+    soundManager.playSound('click').catch(() => { });
   };
 
   /**
@@ -311,7 +459,7 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
    */
   const handleMove = (direction: 'left' | 'right' | 'down') => {
     if (moveBlock(direction)) {
-      soundManager.playSound('click').catch(() => {});
+      soundManager.playSound('click').catch(() => { });
     }
   };
 
@@ -320,7 +468,7 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
    */
   const handleRotate = () => {
     if (rotateBlock()) {
-      soundManager.playSound('shiftPiece').catch(() => {});
+      soundManager.playSound('shiftPiece').catch(() => { });
     }
   };
 
@@ -329,7 +477,7 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
    */
   const handleDrop = () => {
     if (dropBlock()) {
-      soundManager.playSound('click').catch(() => {});
+      soundManager.playSound('click').catch(() => { });
     }
   };
 
@@ -340,8 +488,75 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
     const newMuted = !muted;
     setMuted(newMuted);
     await soundManager.setMuted(newMuted);
-    soundManager.playSound('click').catch(() => {});
+    soundManager.playSound('click').catch(() => { });
   };
+
+  // --------------------------------------------------------------------------
+  // LOBBY PHASE RENDERING
+  // If we are in the Waiting or Payment phase of Battle Royale, we show only the 
+  // WaitingRoom view and PaymentModal overlay. We DO NOT render the Game Board.
+  // --------------------------------------------------------------------------
+  if (isLobbyPhase) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        <ImageBackground
+          source={Images.background} // Or a specific Lobby background
+          style={styles.backgroundImage}
+          resizeMode="cover"
+        >
+          {/* 
+                  WaitingRoomModal is now designed as a full-screen view (no longer conditional on visibility within a modal). 
+                  It handles displaying the grid of players.
+                */}
+          <WaitingRoomModal
+            visible={true} // Always visible in this phase
+            roomState={battleGame.roomState}
+            onReady={() => {
+              // In new flow, onReady might not be manually clicked if we auto-start, 
+              // but if we keep it, it triggers countdown check.
+              if (battleGame.roomState?.allPaid) {
+                battleGame.startCountdown();
+              }
+            }}
+            onClose={onBack}
+          />
+
+          {/* Payment Modal Overlay */}
+          {paymentConfig && (
+            <PaymentModal
+              visible={showPaymentModal}
+              mode={gameMode}
+              amount={paymentConfig.amount}
+              description={paymentConfig.description}
+              onConfirm={paymentConfig.onConfirm}
+              onCancel={() => {
+                setShowPaymentModal(false);
+                onBack(); // Leave if cancelled
+              }}
+              onComplete={(success) => {
+                setShowPaymentModal(false);
+                setPaymentConfig(null);
+                if (success) {
+                  if (isBattleMode) {
+                    setHasPaidEntry(true);
+                    // Trigger payment complete in hook
+                    // The actual state transition happens inside the onConfirm logic calling handlePaymentComplete
+                  }
+                } else {
+                  // alert handled in modal
+                }
+              }}
+            />
+          )}
+        </ImageBackground>
+      </View>
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // GAME PHASE RENDERING
+  // This renders for Standard modes OR Battle Royale (Countdown/Playing/Results)
+  // --------------------------------------------------------------------------
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -352,38 +567,38 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
       >
         {/* Header Section - Level moved here */}
         <View style={styles.header}>
-          <Image 
-            source={Images.smallLogo} 
-            style={styles.smallLogo} 
-            resizeMode="contain" 
+          <Image
+            source={Images.smallLogo}
+            style={styles.smallLogo}
+            resizeMode="contain"
           />
-          
+
           {/* Level in center */}
           <View style={styles.levelContainer}>
             <Text style={styles.levelLabel}>Level</Text>
             <Text style={styles.levelValue}>{gameState.level}</Text>
           </View>
-          
+
           <View style={styles.headerRight}>
             <TouchableOpacity onPress={handleToggleMute} style={styles.headerButton}>
-              <Image 
-                source={Images.iconAudio} 
-                style={[styles.headerButtonImage, muted && styles.mutedIcon]} 
-                resizeMode="contain" 
+              <Image
+                source={Images.iconAudio}
+                style={[styles.headerButtonImage, muted && styles.mutedIcon]}
+                resizeMode="contain"
               />
             </TouchableOpacity>
             <TouchableOpacity onPress={handlePause} style={styles.headerButton}>
-              <Image 
-                source={gameState.paused ? Images.btnPlay : Images.btnPause} 
-                style={styles.headerButtonImage} 
-                resizeMode="contain" 
+              <Image
+                source={gameState.paused ? Images.btnPlay : Images.btnPause}
+                style={styles.headerButtonImage}
+                resizeMode="contain"
               />
             </TouchableOpacity>
             <TouchableOpacity onPress={handleBack} style={styles.headerButton}>
-              <Image 
-                source={Images.btnExit} 
-                style={styles.headerButtonImage} 
-                resizeMode="contain" 
+              <Image
+                source={Images.btnExit}
+                style={styles.headerButtonImage}
+                resizeMode="contain"
               />
             </TouchableOpacity>
           </View>
@@ -393,18 +608,18 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
         <View style={styles.statsRow}>
           {/* Score */}
           <View style={styles.statBlock}>
-              <Text style={styles.statLabel}>Score</Text>
-              <Text style={styles.statValue} numberOfLines={1}>
-                {gameState.score.toLocaleString()}
-              </Text>
+            <Text style={styles.statLabel}>Score</Text>
+            <Text style={styles.statValue} numberOfLines={1}>
+              {gameState.score.toLocaleString()}
+            </Text>
           </View>
 
           {/* Best Score */}
           <View style={styles.statBlock}>
-              <Text style={styles.statLabel}>Best</Text>
-              <Text style={styles.statValue} numberOfLines={1}>
-                {gameState.bestScore.toLocaleString()}
-              </Text>
+            <Text style={styles.statLabel}>Best</Text>
+            <Text style={styles.statValue} numberOfLines={1}>
+              {gameState.bestScore.toLocaleString()}
+            </Text>
           </View>
         </View>
 
@@ -413,39 +628,39 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
           {/* Game Board Container */}
           <View style={[styles.gameBoardContainer, { height: gameAreaHeight }]}>
             {/* Frame Top */}
-            <Image 
-              source={Images.frameTop} 
-              style={styles.frameTop} 
-              resizeMode="contain" 
+            <Image
+              source={Images.frameTop}
+              style={styles.frameTop}
+              resizeMode="contain"
             />
-            
+
             {/* Game Board with border - Fixed to show all rows */}
             <View style={[styles.boardFrame, { height: boardFrameHeight }]}>
               <GameBoard
                 gameState={gameState}
                 cellSize={adjustedCellSize}
-                onCellPress={() => {}}
+                onCellPress={() => { }}
               />
             </View>
 
             {/* Frame Bottom */}
-            <Image 
-              source={Images.frameBottom} 
-              style={styles.frameBottom} 
-              resizeMode="contain" 
+            <Image
+              source={Images.frameBottom}
+              style={styles.frameBottom}
+              resizeMode="contain"
             />
           </View>
 
           {/* Next Block Preview - Right side, aligned with game board */}
           <View style={[styles.nextPreviewContainer, { height: gameAreaHeight }]}>
             <View style={styles.nextPreviewBox}>
-              <NextBlockPreview 
-                blockType={gameState.nextBlockType} 
-                cellSize={Math.min(adjustedCellSize * 0.85, 40)} 
+              <NextBlockPreview
+                blockType={gameState.nextBlockType}
+                cellSize={Math.min(adjustedCellSize * 0.85, 40)}
               />
             </View>
             <Text style={styles.nextPreviewLabel}>NEXT</Text>
-            
+
             {/* Level Grid for Survival Mode */}
             {gameMode === 'SURVIVAL' && (
               <View style={styles.levelGridContainer}>
@@ -483,10 +698,10 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
               onPress={handleRotate}
               disabled={gameState.gameOver || gameState.paused}
             >
-              <Image 
-                source={Images.btnRotation} 
-                style={styles.rotateButtonImage} 
-                resizeMode="contain" 
+              <Image
+                source={Images.btnRotation}
+                style={styles.rotateButtonImage}
+                resizeMode="contain"
               />
             </TouchableOpacity>
           </View>
@@ -498,10 +713,10 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
               onPress={() => handleMove('left')}
               disabled={gameState.gameOver || gameState.paused}
             >
-              <Image 
-                source={Images.keyLeft} 
-                style={styles.controlButtonImage} 
-                resizeMode="contain" 
+              <Image
+                source={Images.keyLeft}
+                style={styles.controlButtonImage}
+                resizeMode="contain"
               />
             </TouchableOpacity>
 
@@ -510,10 +725,10 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
               onPress={handleDrop}
               disabled={gameState.gameOver || gameState.paused}
             >
-              <Image 
-                source={Images.keyDown} 
-                style={styles.controlButtonImage} 
-                resizeMode="contain" 
+              <Image
+                source={Images.keyDown}
+                style={styles.controlButtonImage}
+                resizeMode="contain"
               />
             </TouchableOpacity>
 
@@ -522,10 +737,10 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
               onPress={() => handleMove('right')}
               disabled={gameState.gameOver || gameState.paused}
             >
-              <Image 
-                source={Images.keyRight} 
-                style={styles.controlButtonImage} 
-                resizeMode="contain" 
+              <Image
+                source={Images.keyRight}
+                style={styles.controlButtonImage}
+                resizeMode="contain"
               />
             </TouchableOpacity>
           </View>
@@ -540,29 +755,29 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Image 
-                source={Images.pauseText} 
-                style={styles.pauseTextImage} 
-                resizeMode="contain" 
+              <Image
+                source={Images.pauseText}
+                style={styles.pauseTextImage}
+                resizeMode="contain"
               />
               <TouchableOpacity
                 style={styles.modalButton}
                 onPress={handleContinue}
               >
-                <Image 
+                <Image
                   source={Images.btnContinue}
-                  style={styles.modalButtonImage} 
-                  resizeMode="contain" 
+                  style={styles.modalContinueButtonImage}
+                  resizeMode="contain"
                 />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalButton}
                 onPress={handleExit}
               >
-                <Image 
-                  source={Images.btnExit} 
-                  style={styles.modalButtonImage} 
-                  resizeMode="contain" 
+                <Image
+                  source={Images.btnExit}
+                  style={styles.modalButtonImage}
+                  resizeMode="contain"
                 />
               </TouchableOpacity>
             </View>
@@ -574,14 +789,14 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
           visible={showGameOver}
           transparent={true}
           animationType="fade"
-          onRequestClose={() => {}}
+          onRequestClose={() => { }}
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Image 
+              <Image
                 source={Images.msgBox}
-                style={styles.gameOverBoxImage} 
-                resizeMode="contain" 
+                style={styles.gameOverBoxImage}
+                resizeMode="contain"
               />
               <View style={styles.gameOverContent}>
                 <Text style={styles.gameOverTitle}>Game Over!</Text>
@@ -593,10 +808,10 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
                     style={styles.modalButton}
                     onPress={handleNewGame}
                   >
-                    <Image 
-                      source={Images.btnRestart} 
-                      style={styles.modalButtonImage} 
-                      resizeMode="contain" 
+                    <Image
+                      source={Images.btnRestart}
+                      style={styles.modalButtonImage}
+                      resizeMode="contain"
                     />
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -606,10 +821,10 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
                       onBack();
                     }}
                   >
-                    <Image 
-                      source={Images.btnHome} 
-                      style={styles.modalButtonImage} 
-                      resizeMode="contain" 
+                    <Image
+                      source={Images.btnHome}
+                      style={styles.modalButtonImage}
+                      resizeMode="contain"
                     />
                   </TouchableOpacity>
                 </View>
@@ -618,8 +833,8 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
           </View>
         </Modal>
 
-        {/* Payment Modal */}
-        {paymentConfig && (
+        {/* Payment Modal for Classic/Survival */}
+        {(gameMode === 'CLASSIC' || gameMode === 'SURVIVAL') && paymentConfig && (
           <PaymentModal
             visible={showPaymentModal}
             mode={gameMode}
@@ -634,39 +849,18 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
               setShowPaymentModal(false);
               setPaymentConfig(null);
               if (success) {
-                if (gameMode === 'CLASSIC' || gameMode === 'SURVIVAL') {
-                  setLastPaidLevel(gameState.level);
-                  if (gameState.paused) {
-                    togglePause();
-                  }
-                } else if (isBattleMode) {
-                  setHasPaidEntry(true);
-                  if (battleGame.roomState?.allPaid) {
-                    battleGame.startCountdown();
-                  }
+                setLastPaidLevel(gameState.level);
+                if (gameState.paused) {
+                  togglePause();
                 }
               } else {
-                onBack();
+                onBack(); // or whatever logic for failed classic payment
               }
             }}
           />
         )}
 
-        {/* Battle Waiting Room Modal */}
-        {isBattleMode && (
-          <WaitingRoomModal
-            visible={battleGame.showWaitingRoom}
-            roomState={battleGame.roomState}
-            onReady={() => {
-              if (battleGame.roomState?.allPaid) {
-                battleGame.startCountdown();
-              }
-            }}
-            onClose={onBack}
-          />
-        )}
-
-        {/* Battle Countdown Modal */}
+        {/* Battle Countdown Modal (only in Game Phase) */}
         {isBattleMode && (
           <CountdownModal
             visible={battleGame.showCountdown}
@@ -691,6 +885,15 @@ export function GameScreen({ onBack, gameMode, battleRoomConfig }: GameScreenPro
           />
         )}
       </ImageBackground>
+      <CustomAlert
+        visible={showExitAlert}
+        title="EXIT GAME?"
+        message={`Your score: ${gameState.score}\nProgress will be saved.`}
+        buttonText="Cancel"
+        onClose={() => setShowExitAlert(false)}
+        confirmText="Save & Quit"
+        onConfirm={handleSaveAndQuit}
+      />
     </View>
   );
 }
@@ -757,14 +960,14 @@ const styles = StyleSheet.create({
   },
   headerButton: {
     padding: 6,
-    width: 40,
-    height: 40,
+    width: 48, // Increased from 40
+    height: 48, // Increased from 40
     justifyContent: 'center',
     alignItems: 'center'
   },
   headerButtonImage: {
-    width: 32,
-    height: 32
+    width: 36, // Increased from 32
+    height: 36 // Increased from 32
   },
   mutedIcon: {
     opacity: 0.5
@@ -1018,5 +1221,9 @@ const styles = StyleSheet.create({
   modalButtonImage: {
     width: 200,
     height: 80
+  },
+  modalContinueButtonImage: {
+    width: 260,
+    height: 104
   }
 });
